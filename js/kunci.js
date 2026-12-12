@@ -10,8 +10,8 @@
    ========================================================================== */
 (function (root) {
   'use strict';
-  const GARAM = '';
-  const HASH = '';
+  const GARAM = '2064e5786cea7653fd0ec71bfb70d875';
+  const HASH = '2957e58e5e150910d5b57f5ff769d8ec860292b68087cd711bc27155f3db69fc';
   const ULANGAN = 210000;
   let sandiAktif = ''; // hanya di memori selama tab terbuka (untuk mengunci berkas cadangan)
   root.MRK_SANDI = () => sandiAktif;
