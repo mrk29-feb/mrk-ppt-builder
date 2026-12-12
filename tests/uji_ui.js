@@ -1,0 +1,48 @@
+/* Uji alur dashboard di jsdom: NODE_PATH=<folder node_modules berisi jsdom, pptxgenjs> node tests/uji_ui.js */
+const { JSDOM, VirtualConsole } = require('jsdom');
+const fs = require('fs'); const path = require('path');
+const akar = path.join(__dirname, '..');
+const C = require(akar + '/tests/contoh.js')();
+const galat = [];
+const vc = new VirtualConsole(); vc.on('jsdomError', (e) => galat.push('jsdomError: ' + e.message)); vc.on('error', (e) => galat.push('console.error: ' + (e && e.stack || e)));
+let html = fs.readFileSync(akar + '/index.html', 'utf8');
+html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, s) => `<script>${fs.readFileSync(path.join(akar, s), 'utf8').replace(/<\/script>/g, '<\\/script>')}</script>`);
+const dom = new JSDOM(html, { runScripts: 'dangerously', virtualConsole: vc, url: 'https://contoh.test/', pretendToBeVisual: true,
+  beforeParse(w) { w.setImmediate = (f, ...a) => setImmediate(f, ...a); w.indexedDB = undefined; w.confirm = () => true; w.navigator.clipboard = { writeText: async (t) => { w.__salin = t; } }; w.URL.createObjectURL = (b) => { w.__unduh = b; return 'blob:x'; }; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () { w.__namaUnduh = this.download; }; w.scrollTo = () => {}; } });
+const w = dom.window; const d = w.document;
+const tunggu = (ms) => new Promise((r) => setTimeout(r, ms || 60));
+const klik = async (q) => { const el = typeof q === 'string' ? d.querySelector(q) : q; if (!el) throw new Error('tidak ada ' + q); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await tunggu(); };
+const isi = async (q, v, ev) => { const el = d.querySelector(q); if (!el) throw new Error('tidak ada ' + q); el.value = v; el.dispatchEvent(new w.Event(ev || 'input', { bubbles: true })); await tunggu(); };
+const toasts = () => [...d.querySelectorAll('.toast')].map((x) => x.textContent).join(' || ');
+(async () => {
+  await tunggu(200);
+  if (!d.querySelector('#gerbang')) throw new Error('gerbang tidak tampil');
+  await klik('#lewati'); await tunggu(200);
+  await klik('[data-aksi="proyek-baru"]');
+  await isi('[data-ikat="info.topik"]', 'Open finance'); await isi('[data-ikat="info.judul"]', C.proyek.info.judul);
+  await isi('[data-ikat="info.targetSlide"]', '21');
+  await klik('[data-tab="f2"]'); await klik('[data-aksi="salin-analisis"]'); if (!/bedah/i.test(w.__salin)) throw new Error('prompt analisis');
+  await klik('[data-tab="f3"]'); await klik('[data-aksi="salin-outline"]'); if (!/OUTLINE/.test(w.__salin)) throw new Error('prompt outline');
+  await isi('#tempel-outline', C.outlineTeks); await klik('[data-aksi="simpan-outline"]');
+  console.log('Outline:', toasts().slice(-120));
+  await klik('[data-aksi="outline-ok"]'); await klik('[data-tab="f4"]');
+  await klik('[data-aksi="salin-konten"][data-i="0"]'); if (!/SLIDE/.test(w.__salin)) throw new Error('prompt konten');
+  await isi('#tempel-konten', C.kontenTeks); await klik('[data-aksi="simpan-konten"]');
+  console.log('Konten:', d.querySelector('.panel p').textContent);
+  await klik('[data-aksi="salin-gambar"][data-kunci="sampul"]'); if (!/NO text/.test(w.__salin)) throw new Error('prompt gambar');
+  await klik('[data-tab="tampilan"]'); const r = d.querySelector('input[name="palet"][value="laut"]'); r.checked = true; r.dispatchEvent(new w.Event('change', { bubbles: true })); await tunggu();
+  await isi('[data-ikat="tampilan.nuansa"]', 'maritim', 'change');
+  await klik('[data-tab="f4"]');
+  await klik('[data-aksi="unduh-pptx"]'); for (let i=0;i<40 && d.querySelector('.memuat');i++) await tunggu(500); console.log('memuat masih?', !!d.querySelector('.memuat'), toasts());
+  await new Promise((ok)=>{const r=new w.FileReader();r.onload=()=>{fs.writeFileSync(path.join(require('os').tmpdir(), 'dari-ui.pptx'),Buffer.from(r.result));ok();};r.readAsArrayBuffer(w.__unduh);}); console.log('Unduh:', w.__namaUnduh, w.__unduh && w.__unduh.size, toasts().slice(-200));
+  await klik('[data-aksi="tandai-fixed"]');
+  console.log('Tab sekarang F5:', !!d.querySelector('#tempel-narasi'));
+  const nar = `=== NARASI 1 ===\nNASKAH: ${'kata '.repeat(80)}\nTRANSISI: lanjut\nDURASI: 2 menit\n=== NARASI 2 ===\nNASKAH: ${'isi '.repeat(70)}\nTRANSISI: x\nDURASI: 1 menit\n=== SELESAI ===`;
+  await klik('[data-aksi="salin-narasi"][data-i="0"]'); await isi('#tempel-narasi', nar); await klik('[data-aksi="simpan-narasi"]');
+  await klik('[data-aksi="unduh-naskah"]'); for (let i=0;i<40 && d.querySelector('.memuat');i++) await tunggu(500); console.log('memuat2', !!d.querySelector('.memuat'), toasts()); console.log('Naskah:', w.__namaUnduh, w.__unduh && w.__unduh.size);
+  await klik('[data-aksi="kembali"]'); console.log('Daftar kartu:', d.querySelectorAll('.grid-proyek .kartu').length);
+  await klik('[data-aksi="duplikat"]'); console.log('Setelah duplikat:', d.querySelectorAll('.grid-proyek .kartu').length);
+  await klik('[data-aksi="cadangan"]'); await klik('[data-aksi="ekspor"]'); await tunggu(500); console.log('Cadangan:', w.__namaUnduh, w.__unduh && w.__unduh.size);
+  console.log('Galat:', galat.length ? galat.join('\n') : 'tidak ada');
+  process.exit(galat.length ? 1 : 0);
+})().catch((e) => { console.error('GAGAL', e, galat); process.exit(1); });
